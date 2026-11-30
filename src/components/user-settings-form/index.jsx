@@ -17,6 +17,7 @@ import {
 import { useApp } from "../../context/AppContext";
 import { UF_OPTIONS } from "../../data/lawmakers";
 import { userService } from "../../services/user-service";
+import { locationService } from "../../services/location-service";
 import { useToast } from "../../context/useToast";
 import PasswordInput from "../password-input";
 import Badge from "../badge";
@@ -43,6 +44,59 @@ export default function UserSettingsForm({ initialData = {}, onSave }) {
 
     const [savedLawmakers, setSavedLawmakers] = useState([]);
     const [bookmarksLoaded, setBookmarksLoaded] = useState(false);
+
+    const [stateOptions, setStateOptions] = useState(() =>
+        UF_OPTIONS.filter((opt) => opt.value !== "")
+    );
+    const [municipalities, setMunicipalities] = useState([]);
+    const [cepValue, setCepValue] = useState("");
+    const [cepLookupMsg, setCepLookupMsg] = useState("");
+
+    const [formData, setFormData] = useState({
+        name: user?.name || initialData?.name || "",
+        email: user?.email || initialData?.email || "",
+        phone: user?.phone || initialData?.phone || "",
+        state: user?.state || initialData?.state || "DF",
+        city: user?.city || initialData?.city || "",
+        bio: user?.bio || initialData?.bio || "",
+    });
+
+    useEffect(() => {
+        let isMounted = true;
+        locationService
+            .getStates()
+            .then((states) => {
+                if (isMounted && Array.isArray(states) && states.length > 0) {
+                    setStateOptions(
+                        states.map((s) => ({
+                            value: s.sigla || s.value,
+                            label: s.label || `${s.nome} (${s.sigla})`,
+                        }))
+                    );
+                }
+            })
+            .catch(() => {});
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
+    useEffect(() => {
+        let isMounted = true;
+        if (formData.state) {
+            locationService
+                .getMunicipalities(formData.state)
+                .then((list) => {
+                    if (isMounted) {
+                        setMunicipalities(Array.isArray(list) ? list : []);
+                    }
+                })
+                .catch(() => {});
+        }
+        return () => {
+            isMounted = false;
+        };
+    }, [formData.state]);
 
     useEffect(() => {
         if (activeTab === "bookmarks") {
@@ -73,14 +127,6 @@ export default function UserSettingsForm({ initialData = {}, onSave }) {
 
     const isLoadingBookmarks = activeTab === "bookmarks" && !bookmarksLoaded;
 
-    const [formData, setFormData] = useState({
-        name: user?.name || initialData?.name || "",
-        email: user?.email || initialData?.email || "",
-        phone: user?.phone || initialData?.phone || "",
-        state: user?.state || initialData?.state || "DF",
-        bio: user?.bio || initialData?.bio || "",
-    });
-
     const [passwords, setPasswords] = useState({
         currentPassword: "",
         newPassword: "",
@@ -90,6 +136,33 @@ export default function UserSettingsForm({ initialData = {}, onSave }) {
     const handleInputChange = (field, value) => {
         setFormData((prev) => ({ ...prev, [field]: value }));
         setProfileError("");
+    };
+
+    const handleCepChange = async (e) => {
+        const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+        const formatted =
+            digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
+        setCepValue(formatted);
+        setCepLookupMsg("");
+
+        if (digits.length === 8) {
+            setCepLookupMsg("Consultando CEP...");
+            try {
+                const res = await locationService.lookupCep(digits);
+                if (res?.uf) {
+                    setFormData((prev) => ({
+                        ...prev,
+                        state: res.uf,
+                        city: res.localidade || prev.city,
+                    }));
+                    setCepLookupMsg(
+                        res.localidade ? `${res.localidade} (${res.uf})` : res.uf
+                    );
+                }
+            } catch (err) {
+                setCepLookupMsg(err?.message || "CEP não localizado.");
+            }
+        }
     };
 
     const handlePasswordChange = (field, value) => {
@@ -236,7 +309,7 @@ export default function UserSettingsForm({ initialData = {}, onSave }) {
                         </div>
 
                         <div className="form-field-group">
-                            <label className="field-label">Telefone / WhatsApp</label>
+                            <label className="field-label">Telefone</label>
                             <input
                                 type="tel"
                                 className="field-input"
@@ -247,23 +320,65 @@ export default function UserSettingsForm({ initialData = {}, onSave }) {
                         </div>
 
                         <div className="form-field-group">
-                            <label className="field-label">Estado de acompanhamento</label>
+                            <div className="field-label-row">
+                                <label htmlFor="profile-cep-input" className="field-label">
+                                    CEP (preenchimento regional)
+                                </label>
+                                {cepLookupMsg && (
+                                    <span className="field-inline-note">{cepLookupMsg}</span>
+                                )}
+                            </div>
+                            <input
+                                id="profile-cep-input"
+                                type="text"
+                                inputMode="numeric"
+                                className="field-input tabular-nums"
+                                value={cepValue}
+                                onChange={handleCepChange}
+                                placeholder="00000-000"
+                            />
+                        </div>
+
+                        <div className="form-field-group">
+                            <label className="field-label">Estado (UF)</label>
                             <select
                                 className="field-select"
                                 value={formData.state}
                                 onChange={(e) => handleInputChange("state", e.target.value)}
                             >
-                                {UF_OPTIONS.filter((opt) => opt.value !== "").map((opt) => (
+                                {stateOptions.map((opt) => (
                                     <option key={opt.value} value={opt.value}>
                                         {opt.label}
                                     </option>
                                 ))}
                             </select>
                         </div>
+
+                        <div className="form-field-group">
+                            <label htmlFor="profile-city-input" className="field-label">
+                                Município
+                            </label>
+                            <input
+                                id="profile-city-input"
+                                type="text"
+                                list="ibge-municipalities-list"
+                                className="field-input"
+                                value={formData.city}
+                                onChange={(e) => handleInputChange("city", e.target.value)}
+                                placeholder="Selecione ou digite o município"
+                            />
+                            {municipalities.length > 0 && (
+                                <datalist id="ibge-municipalities-list">
+                                    {municipalities.map((m) => (
+                                        <option key={m.id || m.nome} value={m.nome} />
+                                    ))}
+                                </datalist>
+                            )}
+                        </div>
                     </div>
 
                     <div className="form-field-group full-width">
-                        <label className="field-label">Temas e interesses cívicos</label>
+                        <label className="field-label">Temas de acompanhamento</label>
                         <textarea
                             className="field-textarea"
                             rows={3}
@@ -290,29 +405,13 @@ export default function UserSettingsForm({ initialData = {}, onSave }) {
 
             {activeTab === "bookmarks" && (
                 <div className="settings-saved-panel">
-                    <div className="saved-panel-header">
-                        <h3>Parlamentares acompanhados</h3>
-                        <p>Acesso rápido aos perfis salvos para consulta de despesas e proposições.</p>
-                    </div>
-
                     {isLoadingBookmarks && savedLawmakers.length === 0 ? (
-                        <div
-                            className="saved-lawmakers-loading"
-                            style={{
-                                padding: "3rem 1rem",
-                                textAlign: "center",
-                                display: "flex",
-                                flexDirection: "column",
-                                alignItems: "center",
-                                gap: "1rem",
-                            }}
-                        >
+                        <div className="saved-lawmakers-loading" role="status">
                             <div className="loading-spinner" />
-                            <p style={{ color: "var(--color-text-muted)" }}>Carregando parlamentares salvos...</p>
+                            <p>Carregando parlamentares salvos...</p>
                         </div>
                     ) : savedLawmakers.length === 0 ? (
                         <div className="empty-bookmarks">
-                            <RiBookmarkLine size={36} aria-hidden="true" />
                             <p>Você ainda não salvou nenhum parlamentar.</p>
                             <Link to="/lawmakers" className="btn-save-settings" style={{ textDecoration: "none" }}>
                                 Ver diretório de parlamentares
@@ -342,19 +441,6 @@ export default function UserSettingsForm({ initialData = {}, onSave }) {
                                             to={`/lawmakers/${lawmaker.id}`}
                                             className="btn-view-profile"
                                             title="Ver mandato"
-                                            style={{
-                                                display: "inline-flex",
-                                                alignItems: "center",
-                                                gap: "4px",
-                                                padding: "6px 12px",
-                                                borderRadius: "8px",
-                                                border: "1px solid #E5E7EB",
-                                                backgroundColor: "#FFFFFF",
-                                                color: "#374151",
-                                                fontSize: "0.8rem",
-                                                fontWeight: 600,
-                                                textDecoration: "none",
-                                            }}
                                         >
                                             <span>Ver perfil</span>
                                             <RiExternalLinkLine size={14} />
@@ -382,7 +468,7 @@ export default function UserSettingsForm({ initialData = {}, onSave }) {
                     <div className="notification-row">
                         <div className="notification-text">
                             <strong>Alertas de votações e projetos</strong>
-                            <p>Notificações quando houver novas proposições vinculadas aos mandatos acompanhados.</p>
+                            <p>Avisos sobre novas proposições vinculadas aos mandatos acompanhados.</p>
                         </div>
                         <button
                             type="button"

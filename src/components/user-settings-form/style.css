@@ -123,24 +123,66 @@
     font-weight: 600;
 }
 
+.field-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.field-inline-note {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #D4460E;
+}
+
 .btn-save-settings {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 12px 24px;
+    padding: 11px 22px;
     border-radius: 10px;
     border: none;
-    background: linear-gradient(135deg, #D4460E 0%, #F15A24 100%);
+    background-color: #F15A24;
     color: #FFFFFF;
-    font-size: 0.92rem;
+    font-family: inherit;
+    font-size: 0.9rem;
     font-weight: 700;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease;
 }
 
-.btn-save-settings:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 14px rgba(241, 90, 36, 0.3);
+.btn-save-settings:hover:not(:disabled) {
+    background-color: #D4460E;
+}
+
+.btn-view-profile {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid #E5E7EB;
+    background-color: #FFFFFF;
+    color: #374151;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.btn-view-profile:hover {
+    border-color: #D1D5DB;
+    color: #111827;
+}
+
+.saved-lawmakers-loading {
+    padding: 3rem 1rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    color: var(--color-text-muted, #6B7280);
 }
 
 /* Bookmarks Panel */
