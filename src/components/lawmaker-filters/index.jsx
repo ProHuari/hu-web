@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import {
     RiMapPinLine,
@@ -15,6 +15,7 @@ import {
     CHAMBER_OPTIONS,
     SORT_OPTIONS,
 } from '../../data/lawmakers';
+import { locationService } from '../../services/location-service';
 import './style.css';
 
 export default function LawmakerFilters({
@@ -24,12 +25,87 @@ export default function LawmakerFilters({
     totalResults,
     className = '',
 }) {
+    const [stateOptions, setStateOptions] = useState(() =>
+        UF_OPTIONS.map((opt) =>
+            opt.value === '' ? { value: '', label: 'Todos os estados' } : opt
+        )
+    );
+    const [cepInput, setCepInput] = useState('');
+    const [cepLoading, setCepLoading] = useState(false);
+    const [cepLocationLabel, setCepLocationLabel] = useState('');
+    const [cepError, setCepError] = useState('');
+
+    useEffect(() => {
+        let isMounted = true;
+        locationService
+            .getStates()
+            .then((states) => {
+                if (isMounted && Array.isArray(states) && states.length > 0) {
+                    setStateOptions([
+                        { value: '', label: 'Todos os estados' },
+                        ...states.map((s) => ({
+                            value: s.sigla || s.value,
+                            label: s.label || `${s.nome} (${s.sigla})`,
+                        })),
+                    ]);
+                }
+            })
+            .catch(() => {});
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
+    const handleCepLookup = async (rawVal) => {
+        const digits = String(rawVal || '').replace(/\D/g, '');
+        if (digits.length !== 8) return;
+
+        setCepLoading(true);
+        setCepError('');
+        try {
+            const res = await locationService.lookupCep(digits);
+            if (res?.uf) {
+                onFilterChange('state', res.uf);
+                setCepLocationLabel(
+                    res.localidade ? `${res.localidade}, ${res.uf}` : res.uf
+                );
+            }
+        } catch (err) {
+            setCepLocationLabel('');
+            setCepError(err?.message || 'CEP não localizado.');
+        } finally {
+            setCepLoading(false);
+        }
+    };
+
+    const handleCepChange = (e) => {
+        const raw = e.target.value;
+        const digits = raw.replace(/\D/g, '').slice(0, 8);
+        const formatted =
+            digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
+        setCepInput(formatted);
+        setCepError('');
+        if (digits.length === 0) {
+            setCepLocationLabel('');
+        } else if (digits.length === 8) {
+            handleCepLookup(digits);
+        }
+    };
+
+    const handleResetAll = () => {
+        setCepInput('');
+        setCepLocationLabel('');
+        setCepError('');
+        onResetFilters();
+    };
+
     const hasActiveFilters = Boolean(
         filters.search ||
             filters.chamber ||
             filters.state ||
             filters.party ||
-            filters.sort !== 'name_asc'
+            filters.sort !== 'name_asc' ||
+            cepInput
     );
 
     return (
@@ -59,11 +135,12 @@ export default function LawmakerFilters({
                     <SelectFilter
                         label="Estado"
                         icon={RiMapPinLine}
-                        options={UF_OPTIONS.map((opt) =>
-                            opt.value === '' ? { value: '', label: 'Todos os estados' } : opt
-                        )}
+                        options={stateOptions}
                         value={filters.state}
-                        onChange={(val) => onFilterChange('state', val)}
+                        onChange={(val) => {
+                            if (!val) setCepLocationLabel('');
+                            onFilterChange('state', val);
+                        }}
                         placeholder="Todos os estados"
                     />
 
@@ -88,23 +165,48 @@ export default function LawmakerFilters({
             </div>
 
             <div className="filters-bottom-row">
-                <div className="results-count">
+                <div className="filters-bottom-left">
                     {totalResults !== undefined && (
-                        <span>
+                        <span className="results-count tabular-nums">
                             <strong>{totalResults}</strong>{' '}
                             {totalResults === 1 ? 'parlamentar encontrado' : 'parlamentares encontrados'}
                         </span>
                     )}
+
+                    <div className="cep-filter-inline">
+                        <label htmlFor="lawmaker-cep-input" className="cep-filter-label">
+                            Bancada por CEP:
+                        </label>
+                        <input
+                            id="lawmaker-cep-input"
+                            type="text"
+                            inputMode="numeric"
+                            className="cep-filter-input tabular-nums"
+                            placeholder="00000-000"
+                            value={cepInput}
+                            onChange={handleCepChange}
+                            aria-label="Filtrar bancada estadual por CEP"
+                        />
+                        {cepLoading && (
+                            <span className="cep-filter-status">Consultando...</span>
+                        )}
+                        {!cepLoading && cepLocationLabel && (
+                            <span className="cep-filter-resolved">{cepLocationLabel}</span>
+                        )}
+                        {!cepLoading && cepError && (
+                            <span className="cep-filter-error" role="status">{cepError}</span>
+                        )}
+                    </div>
                 </div>
 
                 {hasActiveFilters && (
                     <button
                         type="button"
                         className="btn-clear-filters"
-                        onClick={onResetFilters}
+                        onClick={handleResetAll}
                         aria-label="Limpar todos os filtros ativos"
                     >
-                        <RiFilterOffLine size={16} />
+                        <RiFilterOffLine size={15} />
                         <span>Limpar filtros</span>
                     </button>
                 )}
