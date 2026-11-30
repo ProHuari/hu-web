@@ -33,12 +33,7 @@ export default function Dashboard() {
                         aria-label="Parlamentares em destaque"
                     >
                         <div className="dashboard-section-header">
-                            <div>
-                                <h2 className="dashboard-section-title">Parlamentares em destaque</h2>
-                                <p className="dashboard-section-subtitle">
-                                    Consulte registros de projetos de lei e despesas da Cota Parlamentar diretamente da base pública.
-                                </p>
-                            </div>
+                            <h2 className="dashboard-section-title">Parlamentares em destaque</h2>
                             <button
                                 type="button"
                                 className="dashboard-view-all-btn"
