@@ -31,7 +31,8 @@ function buildDailyVolume(historyItems = []) {
 
     const indexByDate = new Map(buckets.map((b, idx) => [b.isoDate, idx]));
     historyItems.forEach((item) => {
-        const dateStr = item?.createdAt ? String(item.createdAt).slice(0, 10) : null;
+        const rawDate = item?.queriedAt || item?.createdAt;
+        const dateStr = rawDate ? String(rawDate).slice(0, 10) : null;
         if (dateStr && indexByDate.has(dateStr)) {
             buckets[indexByDate.get(dateStr)].count += 1;
         }
@@ -49,7 +50,7 @@ function buildTopTopics(historyItems = []) {
     return historyItems.slice(0, 5).map((item, idx) => ({
         id: item.id || idx + 1,
         topic: item.question || 'Consulta cívica registrada',
-        createdAt: item.createdAt || null,
+        createdAt: item.queriedAt || item.createdAt || null,
         count: 1,
         percentage: Math.max(10, Math.round(100 / Math.min(total, 5))),
     }));
@@ -85,7 +86,11 @@ export const adminAnalyticsService = {
 
         const transparency = transparencyRes.status === 'fulfilled' ? transparencyRes.value || {} : {};
         const integrationsData = integrationsRes.status === 'fulfilled' ? integrationsRes.value || {} : {};
-        const integrationItems = Array.isArray(integrationsData.items) ? integrationsData.items : [];
+        const integrationItems = Array.isArray(integrationsData.integrations)
+            ? integrationsData.integrations
+            : Array.isArray(integrationsData.items)
+                ? integrationsData.items
+                : [];
 
         const usersPage = usersRes.status === 'fulfilled' ? usersRes.value : null;
         const usersList = usersPage?.content ?? (Array.isArray(usersPage) ? usersPage : []);
@@ -163,9 +168,9 @@ export const adminAnalyticsService = {
             integrations: integrationItems,
             systemHealth: {
                 aiApiStatus: geminiOnline ? 'OPERATIONAL' : 'FALLBACK',
-                aiStatusLabel: integrationsData.geminiMode || 'Conectado',
+                aiStatusLabel: integrationsData.overallStatus || integrationsData.geminiMode || 'Conectado',
                 integrationsCount: integrationItems.length,
-                checkedAt: integrationsData.timestamp || new Date().toISOString(),
+                checkedAt: integrationsData.checkedAt || integrationsData.timestamp || new Date().toISOString(),
             },
         };
     },
