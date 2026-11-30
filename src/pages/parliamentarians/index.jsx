@@ -182,9 +182,16 @@ export default function LawmakersPage() {
     }, [billSource, billType, billYear, billQuery]);
 
     useEffect(() => {
-        if (activeSection === 'bills') {
-            loadBills();
-        }
+        if (activeSection !== 'bills') return undefined;
+        let cancelled = false;
+        Promise.resolve().then(() => {
+            if (!cancelled) {
+                loadBills();
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
     }, [activeSection, billSource, billType, loadBills]);
 
     const loadAuditData = useCallback(async (queryText = '') => {
@@ -218,9 +225,16 @@ export default function LawmakersPage() {
     }, []);
 
     useEffect(() => {
-        if (activeSection === 'audit') {
-            loadAuditData(auditQuery);
-        }
+        if (activeSection !== 'audit') return undefined;
+        let cancelled = false;
+        Promise.resolve().then(() => {
+            if (!cancelled) {
+                loadAuditData(auditQuery);
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
     }, [activeSection]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const handleSyncCamara = async () => {

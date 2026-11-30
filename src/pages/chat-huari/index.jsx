@@ -148,10 +148,20 @@ export default function ChatHuari() {
     }, []);
 
     useEffect(() => {
-        if (isAuthenticated) {
-            loadSavedHistory();
-        }
-    }, [isAuthenticated, loadSavedHistory]);
+        if (!isAuthenticated) return undefined;
+        let active = true;
+        chatService
+            .getHistory(0, 20)
+            .then((items) => {
+                if (active) {
+                    setSavedHistory(Array.isArray(items) ? items : []);
+                }
+            })
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
+    }, [isAuthenticated]);
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -231,15 +241,15 @@ export default function ChatHuari() {
     );
 
     useEffect(() => {
-        if (location.state?.lessonContext) {
-            setLessonContext(location.state.lessonContext);
-        }
         if (location.state?.initialPrompt && !hasHandledInitialPrompt.current) {
             hasHandledInitialPrompt.current = true;
             const prompt = location.state.initialPrompt;
             const ctx = location.state.lessonContext || "";
             navigate(location.pathname, { replace: true, state: {} });
-            handleSendMessage(prompt, ctx);
+            Promise.resolve().then(() => {
+                if (ctx) setLessonContext(ctx);
+                handleSendMessage(prompt, ctx);
+            });
         }
     }, [location.state, location.pathname, navigate, handleSendMessage]);
 
