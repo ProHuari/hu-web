@@ -21,6 +21,7 @@ export default function RecoverPassword({
     const navigate = useNavigate();
     const [email, setEmail] = useState("");
     const [isSubmitted, setIsSubmitted] = useState(false);
+    const [devResetToken, setDevResetToken] = useState("");
     const [error, setError] = useState("");
     const [isLoading, setIsLoading] = useState(false);
 
@@ -35,14 +36,17 @@ export default function RecoverPassword({
 
         setIsLoading(true);
         try {
-            await authService.requestPasswordReset(email);
+            const res = await authService.requestPasswordReset(email);
             setIsSubmitted(true);
+            if (res?.resetToken) {
+                setDevResetToken(res.resetToken);
+            }
             if (USE_MOCKS) {
                 setTimeout(() => {
                     if (onNavigateToCreateNewPassword) {
                         onNavigateToCreateNewPassword();
                     } else {
-                        navigate("/create-new-password?token=demo-reset-token");
+                        navigate("/reset-password?token=demo-reset-token");
                     }
                 }, 1500);
             }
@@ -87,6 +91,17 @@ export default function RecoverPassword({
                     <RiCheckboxCircleLine size={20} aria-hidden="true" />
                     <span>
                         Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha.
+                        {devResetToken && (
+                            <>
+                                {" "}
+                                <Link
+                                    to={`/reset-password?token=${encodeURIComponent(devResetToken)}`}
+                                    style={{ color: "#15803D", textDecoration: "underline", marginLeft: "4px" }}
+                                >
+                                    Redefinir senha agora
+                                </Link>
+                            </>
+                        )}
                     </span>
                 </div>
             )}
