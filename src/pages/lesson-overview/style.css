@@ -189,16 +189,13 @@
     align-items: center;
     justify-content: center;
     min-height: 100%;
-    background:
-        linear-gradient(135deg, rgba(241, 90, 36, 0.28), rgba(43, 45, 66, 0.1)),
-        linear-gradient(135deg, #74798f, #292b40);
+    background-color: #1f2133;
 }
 
 .overview-image-overlay {
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, #2b2d42 0%, transparent 80%);
-    opacity: 0.35;
+    background-color: rgba(21, 22, 36, 0.25);
 }
 
 .overview-image-icon {
@@ -252,24 +249,18 @@
 .overview-objectives-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 2rem;
+    padding-top: 1rem;
     border-top: 1px solid var(--color-border, #e5e7eb);
 }
 
 .overview-objective-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding: 1rem 1.25rem 1rem 0;
-    border-bottom: 1px solid var(--color-border, #e5e7eb);
-    color: var(--color-text-primary, #111827);
+    margin: 0;
+    padding: 0 0 1rem 0;
+    border-bottom: 1px solid var(--color-border-subtle, #f3f4f6);
+    color: var(--color-text-secondary, #4b5563);
     font-size: 0.92rem;
-    line-height: 1.5;
-}
-
-.overview-objective-row svg {
-    flex-shrink: 0;
-    color: var(--color-scale-primary-600, #d4460e);
-    margin-top: 0.15rem;
+    line-height: 1.58;
 }
 
 @media (max-width: 720px) {

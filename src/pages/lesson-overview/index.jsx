@@ -7,7 +7,6 @@ import {
     RiTimeLine,
     RiGraduationCapLine,
     RiPlayCircleLine,
-    RiCheckboxCircleLine,
     RiCheckboxCircleFill,
     RiUserLine,
     RiEditLine,
@@ -207,15 +206,14 @@ export default function LessonOverview() {
             {course.objectives && course.objectives.length > 0 && (
                 <section className="overview-section" aria-label="Objetivos de aprendizagem">
                     <div className="overview-section-heading">
-                        <h2>O que você vai aprender nesta trilha</h2>
+                        <h2>Ementa e objetivos</h2>
                     </div>
 
                     <div className="overview-objectives-list">
                         {course.objectives.map((objective, index) => (
-                            <div className="overview-objective-row" key={index}>
-                                <RiCheckboxCircleLine size={19} aria-hidden="true" />
-                                <span>{objective}</span>
-                            </div>
+                            <p className="overview-objective-row" key={index}>
+                                {objective}
+                            </p>
                         ))}
                     </div>
                 </section>
@@ -224,9 +222,6 @@ export default function LessonOverview() {
             <section className="overview-section overview-curriculum" aria-label="Conteúdo programático">
                 <div className="overview-section-heading">
                     <h2>Módulos e aulas</h2>
-                    <p>
-                        Escolha qualquer aula abaixo para abrir o vídeo e acompanhar seu progresso.
-                    </p>
                 </div>
 
                 {(!course.modules || course.modules.length === 0) ? (
@@ -281,23 +276,6 @@ export default function LessonOverview() {
                         ))}
                     </div>
                 )}
-            </section>
-
-            <section className="overview-bottom-cta">
-                <div>
-                    <h2>Pronto para começar os estudos?</h2>
-                    <p>
-                        Acompanhe todas as aulas gratuitamente e salve seu progresso na conta.
-                    </p>
-                </div>
-
-                <NavLink
-                    to={`/learn/${course.id}/${targetLesson.id}`}
-                    className="overview-start-button"
-                >
-                    <span>{progress > 0 ? 'Continuar de onde parou' : 'Abrir primeira aula'}</span>
-                    <RiArrowRightLine size={19} aria-hidden="true" />
-                </NavLink>
             </section>
         </PageTransition>
     );
