@@ -126,6 +126,22 @@ function filterAndPaginateMock(filters = {}, pagination = { page: 1, limit: 6 })
     };
 }
 
+function normalizeCamaraExpense(exp, idx = 0) {
+    const amount = Number(exp?.valorLiquido ?? exp?.valorDocumento ?? exp?.amount ?? 0);
+    const rawDate =
+        exp?.dataDocumento ||
+        exp?.expenseDate ||
+        (exp?.ano && exp?.mes ? `${exp.ano}-${String(exp.mes).padStart(2, '0')}-01` : '');
+    return {
+        id: exp?.id || exp?.codDocumento || `cam-exp-${idx + 1}`,
+        expenseCategory: exp?.expenseCategory || exp?.tipoDespesa || 'Despesa parlamentar',
+        supplierName: exp?.supplierName || exp?.nomeFornecedor || 'Fornecedor não informado',
+        amount,
+        expenseDate: String(rawDate).slice(0, 10),
+        documentUrl: exp?.documentUrl || exp?.urlDocumento || null,
+    };
+}
+
 function groupExpensesByYearAndCategory(rawExpenses = []) {
     if (!Array.isArray(rawExpenses) || rawExpenses.length === 0) {
         return { expensesByYear: {}, formattedRows: [], grandTotal: 0 };
@@ -260,10 +276,27 @@ export const lawmakersService = {
         const data = lawmakerRes.value;
         if (!data) return null;
 
-        const rawExpenses =
+        let rawExpenses =
             expensesRes.status === 'fulfilled'
                 ? expensesRes.value?.content ?? (Array.isArray(expensesRes.value) ? expensesRes.value : [])
                 : [];
+
+        if (
+            rawExpenses.length === 0 &&
+            data.externalId &&
+            data.chamber !== 'FEDERAL_SENATE'
+        ) {
+            try {
+                const liveCamaraExpenses = await apiClient(
+                    `/transparencia/camara/deputados/${encodeURIComponent(data.externalId)}/despesas`
+                );
+                if (Array.isArray(liveCamaraExpenses) && liveCamaraExpenses.length > 0) {
+                    rawExpenses = liveCamaraExpenses.map(normalizeCamaraExpense);
+                }
+            } catch {
+                // Mantém lista local caso a consulta em tempo real não retorne registros
+            }
+        }
 
         const rawBills =
             billsRes.status === 'fulfilled'
@@ -310,5 +343,244 @@ export const lawmakersService = {
             totalExpensesCount,
             totalBillsCount,
         };
+    },
+
+    async createLawmaker(payload) {
+        const res = await apiClient('/transparencia/parlamentares', {
+            method: 'POST',
+            body: payload,
+        });
+        return normalizeLawmaker(res);
+    },
+
+    async updateLawmaker(id, payload) {
+        const res = await apiClient(`/transparencia/parlamentares/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            body: payload,
+        });
+        return normalizeLawmaker(res);
+    },
+
+    async deleteLawmaker(id) {
+        await apiClient(`/transparencia/parlamentares/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+        });
+        return { success: true, id };
+    },
+
+    async getBills({ q = '', authorId, page = 0, size = 20 } = {}) {
+        if (USE_MOCKS) {
+            return { items: [], totalElements: 0, totalPages: 1 };
+        }
+        const res = await apiClient('/transparencia/projetos-lei', {
+            params: {
+                q: String(q || '').trim() || undefined,
+                authorId: authorId || undefined,
+                page,
+                size,
+            },
+        });
+        const items = res?.content ?? (Array.isArray(res) ? res : []);
+        return {
+            items: items.map((b) => ({
+                ...b,
+                source: 'LOCAL',
+            })),
+            totalElements: res?.page?.totalElements ?? res?.totalElements ?? items.length,
+            totalPages: res?.page?.totalPages ?? res?.totalPages ?? 1,
+        };
+    },
+
+    async getBillById(id) {
+        if (!id || USE_MOCKS) return null;
+        return apiClient(`/transparencia/projetos-lei/${encodeURIComponent(id)}`);
+    },
+
+    async createBill(payload) {
+        return apiClient('/transparencia/projetos-lei', {
+            method: 'POST',
+            body: payload,
+        });
+    },
+
+    async updateBill(id, payload) {
+        return apiClient(`/transparencia/projetos-lei/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            body: payload,
+        });
+    },
+
+    async deleteBill(id) {
+        await apiClient(`/transparencia/projetos-lei/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+        });
+        return { success: true, id };
+    },
+
+    async getExpenses({ parliamentarianId, page = 0, size = 50 } = {}) {
+        if (USE_MOCKS) return [];
+        const res = await apiClient('/transparencia/despesas', {
+            params: {
+                parliamentarianId: parliamentarianId || undefined,
+                page,
+                size,
+            },
+        });
+        return res?.content ?? (Array.isArray(res) ? res : []);
+    },
+
+    async createExpense(payload) {
+        return apiClient('/transparencia/despesas', {
+            method: 'POST',
+            body: payload,
+        });
+    },
+
+    async updateExpense(id, payload) {
+        return apiClient(`/transparencia/despesas/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            body: payload,
+        });
+    },
+
+    async deleteExpense(id) {
+        await apiClient(`/transparencia/despesas/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+        });
+        return { success: true, id };
+    },
+
+    async getCamaraDeputies({ nome = '', uf = '', partido = '' } = {}) {
+        if (USE_MOCKS) return [];
+        const data = await apiClient('/transparencia/camara/deputados', {
+            params: {
+                nome: String(nome || '').trim() || undefined,
+                uf: String(uf || '').trim() || undefined,
+                partido: String(partido || '').trim() || undefined,
+            },
+        });
+        const list = Array.isArray(data) ? data : [];
+        return list.map((item) =>
+            normalizeLawmaker({
+                id: item.id,
+                externalId: String(item.id || ''),
+                name: item.nome,
+                party: item.siglaPartido || 'S/PARTIDO',
+                state: item.siglaUf || 'BR',
+                chamber: 'CHAMBER_OF_DEPUTIES',
+                urlFoto: item.urlFoto,
+                email: item.email || '',
+                source: 'CAMARA_LIVE',
+            })
+        );
+    },
+
+    async getCamaraDeputyExpenses(deputyExternalId, { ano, mes } = {}) {
+        if (!deputyExternalId || USE_MOCKS) return { expensesByYear: {}, formattedRows: [], grandTotal: 0 };
+        const data = await apiClient(
+            `/transparencia/camara/deputados/${encodeURIComponent(deputyExternalId)}/despesas`,
+            {
+                params: {
+                    ano: ano || undefined,
+                    mes: mes || undefined,
+                },
+            }
+        );
+        const normalized = Array.isArray(data) ? data.map(normalizeCamaraExpense) : [];
+        return groupExpensesByYearAndCategory(normalized);
+    },
+
+    async getCamaraPropositions({ siglaTipo = 'PL', ano, ementa = '' } = {}) {
+        if (USE_MOCKS) return [];
+        const data = await apiClient('/transparencia/camara/proposicoes', {
+            params: {
+                siglaTipo: String(siglaTipo || 'PL').trim() || 'PL',
+                ano: ano || undefined,
+                ementa: String(ementa || '').trim() || undefined,
+            },
+        });
+        const list = Array.isArray(data) ? data : [];
+        return list.map((item, idx) => {
+            const code = `${item.siglaTipo || 'PL'} ${item.numero || ''}/${item.ano || ''}`.trim();
+            return {
+                id: item.id || `cam-prop-${idx + 1}`,
+                code,
+                title: code,
+                summary: item.ementa || 'Ementa não informada.',
+                status: 'Câmara dos Deputados',
+                year: item.ano || null,
+                uri: item.uri || null,
+                source: 'CAMARA',
+            };
+        });
+    },
+
+    async syncCamaraDeputies({ uf = '', limit = 50 } = {}) {
+        if (USE_MOCKS) {
+            return {
+                status: 'SUCCESS',
+                message: 'Sincronização simulada concluída.',
+                totalFound: 0,
+                createdCount: 0,
+                updatedCount: 0,
+            };
+        }
+        return apiClient('/transparencia/camara/sincronizar', {
+            method: 'POST',
+            params: {
+                uf: String(uf || '').trim() || undefined,
+                limit: limit || 50,
+            },
+        });
+    },
+
+    async getSenadoSenators({ uf = '', partido = '' } = {}) {
+        if (USE_MOCKS) return [];
+        const data = await apiClient('/transparencia/senado/senadores', {
+            params: {
+                uf: String(uf || '').trim() || undefined,
+                partido: String(partido || '').trim() || undefined,
+            },
+        });
+        const list = Array.isArray(data) ? data : [];
+        return list.map((item) =>
+            normalizeLawmaker({
+                id: item.codigo,
+                externalId: String(item.codigo || ''),
+                name: item.nomeParlamentar || item.nomeCompleto,
+                party: item.siglaPartido || 'S/PARTIDO',
+                state: item.siglaUf || 'BR',
+                chamber: 'FEDERAL_SENATE',
+                urlFoto: item.urlFoto,
+                email: item.email || '',
+                participacao: item.participacao || '',
+                source: 'SENADO_LIVE',
+            })
+        );
+    },
+
+    async getSenadoMatters({ sigla = 'PL', ano } = {}) {
+        if (USE_MOCKS) return [];
+        const data = await apiClient('/transparencia/senado/materias', {
+            params: {
+                sigla: String(sigla || 'PL').trim() || 'PL',
+                ano: ano || undefined,
+            },
+        });
+        const list = Array.isArray(data) ? data : [];
+        return list.map((item, idx) => {
+            const code = `${item.sigla || 'PL'} ${item.numero || ''}/${item.ano || ''}`.trim();
+            return {
+                id: item.codigo || `sen-mat-${idx + 1}`,
+                code,
+                title: item.autor ? `Autoria: ${item.autor}` : code,
+                summary: item.ementa || 'Ementa não informada.',
+                authorName: item.autor || null,
+                status: 'Senado Federal',
+                year: item.ano || null,
+                urlDetalhes: item.urlDetalhes || null,
+                source: 'SENADO',
+            };
+        });
     },
 };
