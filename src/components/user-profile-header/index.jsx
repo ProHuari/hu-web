@@ -2,7 +2,6 @@ import React from "react";
 import PropTypes from "prop-types";
 import {
     RiCameraLine,
-    RiShieldCheckLine,
     RiCalendarCheckLine,
     RiMailLine,
     RiMapPinLine,
@@ -67,12 +66,6 @@ export default function UserProfileHeader({ user: propUser, onEditAvatar }) {
                     <h1 className="user-profile-name">{user?.name || "Conta Huari"}</h1>
                     <div className="user-profile-badges">
                         <span className="user-role-badge">{roleLabel}</span>
-                        {user?.verified && (
-                            <span className="user-status-badge">
-                                <RiShieldCheckLine size={13} />
-                                Conta verificada
-                            </span>
-                        )}
                     </div>
                 </div>
 
