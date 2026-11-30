@@ -146,4 +146,19 @@ export const authService = {
             body: { token, newPassword },
         });
     },
+
+    async logout() {
+        if (USE_MOCKS) {
+            return { success: true };
+        }
+
+        try {
+            await apiClient('/auth/logout', {
+                method: 'POST',
+            });
+        } catch {
+            // Ignora falha de revogação remota para não bloquear encerramento local da sessão
+        }
+        return { success: true };
+    },
 };

@@ -4,6 +4,7 @@ import { AppContext } from './context-instance';
 import { useApp } from './useApp';
 import { userService } from '../services/user-service';
 import { coursesService } from '../services/courses-service';
+import { authService } from '../services/auth-service';
 import { isAdminRole, normalizeRole } from '../utils/roles';
 
 const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false';
@@ -195,6 +196,9 @@ export function AppProvider({ children }) {
     );
 
     const logout = useCallback(() => {
+        if (!USE_MOCKS && token && token !== 'guest-session-token') {
+            authService.logout();
+        }
         setUser(null);
         setToken(null);
         localStorage.removeItem('huari_token');
@@ -205,7 +209,7 @@ export function AppProvider({ children }) {
         sessionStorage.removeItem('huari_refresh_token');
         localStorage.removeItem('huari_user_role');
         sessionStorage.removeItem('huari_user_role');
-    }, []);
+    }, [token]);
 
     const isAuthenticated = Boolean(token && user);
     const isAdmin = Boolean(isAuthenticated && isAdminRole(user?.role));
