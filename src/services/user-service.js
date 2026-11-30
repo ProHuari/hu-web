@@ -222,4 +222,45 @@ export const userService = {
         writeJsonStorage('huari_notifications', notifications);
         return notifications;
     },
+
+    async registerAdmin({ name, email, password }) {
+        return apiClient('/usuarios/admin', {
+            method: 'POST',
+            body: { name, email, password },
+        });
+    },
+
+    async listUsers({ page = 0, size = 50 } = {}) {
+        if (USE_MOCKS) {
+            return { items: [], totalElements: 0, totalPages: 1 };
+        }
+        const res = await apiClient('/usuarios', {
+            params: { page, size },
+        });
+        const items = res?.content ?? (Array.isArray(res) ? res : []);
+        return {
+            items,
+            totalElements: res?.page?.totalElements ?? res?.totalElements ?? items.length,
+            totalPages: res?.page?.totalPages ?? res?.totalPages ?? 1,
+        };
+    },
+
+    async getUserById(id) {
+        if (!id || USE_MOCKS) return null;
+        return apiClient(`/usuarios/${encodeURIComponent(id)}`);
+    },
+
+    async updateUserById(id, { name, email, password }) {
+        return apiClient(`/usuarios/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            body: { name, email, password },
+        });
+    },
+
+    async deleteUserById(id) {
+        await apiClient(`/usuarios/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+        });
+        return { success: true, id };
+    },
 };
