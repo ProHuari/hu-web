@@ -511,27 +511,48 @@ export const coursesService = {
     },
 
     async getCategories() {
+        const deduplicate = (rawNames = []) => {
+            const seen = new Set(['todas', 'all']);
+            const unique = [];
+            rawNames.forEach((raw) => {
+                const name = String(raw || '').trim();
+                if (!name) return;
+                const lower = name.toLowerCase();
+                if (!seen.has(lower)) {
+                    seen.add(lower);
+                    unique.push(name);
+                }
+            });
+            return ['Todas', ...unique];
+        };
+
         if (USE_MOCKS) {
             const store = readMockStore();
             const dynamicNames = store.map((c) => c.category).filter(Boolean);
-            return ['Todas', ...new Set([...COURSE_CATEGORIES.filter((c) => c !== 'All'), ...dynamicNames])];
+            return deduplicate([...COURSE_CATEGORIES, ...dynamicNames]);
         }
 
         const res = await apiClient('/categorias', { params: { page: 0, size: 100 } });
         const list = Array.isArray(res) ? res : res?.content ?? res?.items ?? [];
         const names = list.map((c) => (typeof c === 'string' ? c : c.name)).filter(Boolean);
-        return ['Todas', ...new Set(names)];
+        return deduplicate(names);
     },
 
     async getCategoriesDetailed() {
         if (USE_MOCKS) {
-            return COURSE_CATEGORIES.filter((c) => c !== 'All').map((name, idx) => ({
+            return COURSE_CATEGORIES.filter(
+                (c) => c !== 'All' && c !== 'Todas'
+            ).map((name, idx) => ({
                 id: idx + 1,
                 name,
             }));
         }
         const res = await apiClient('/categorias', { params: { page: 0, size: 100 } });
-        return Array.isArray(res) ? res : res?.content ?? res?.items ?? [];
+        const list = Array.isArray(res) ? res : res?.content ?? res?.items ?? [];
+        return list.filter((c) => {
+            const name = String(c?.name || '').trim().toLowerCase();
+            return name !== '' && name !== 'todas' && name !== 'all';
+        });
     },
 
     async ensureEnrolled(courseId) {

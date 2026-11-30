@@ -34,7 +34,18 @@ export default function LearnCatalog() {
                         setCourses(fetchedCourses);
                     }
                     if (Array.isArray(fetchedCategories) && fetchedCategories.length > 0) {
-                        setCategories(fetchedCategories);
+                        const seen = new Set(['todas', 'all']);
+                        const unique = ['Todas'];
+                        fetchedCategories.forEach((cat) => {
+                            const name = String(cat || '').trim();
+                            if (!name) return;
+                            const lower = name.toLowerCase();
+                            if (!seen.has(lower)) {
+                                seen.add(lower);
+                                unique.push(name);
+                            }
+                        });
+                        setCategories(unique);
                     }
                 }
             })
