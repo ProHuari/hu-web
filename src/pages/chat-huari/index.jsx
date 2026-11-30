@@ -2,21 +2,16 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
     RiSendPlane2Fill,
-    RiSparkling2Line,
-    RiUser3Line,
     RiRefreshLine,
-    RiLightbulbLine,
-    RiGovernmentLine,
-    RiMoneyDollarCircleLine,
-    RiBookOpenLine,
     RiFileCopyLine,
     RiCheckLine,
-    RiThumbUpLine,
-    RiThumbDownLine,
-    RiInformationLine,
+    RiHistoryLine,
+    RiDeleteBinLine,
+    RiCloseLine,
 } from "react-icons/ri";
 import logoHuari from "../../assets/images/logo-huari.svg";
 import { chatService } from "../../services/chat-service";
+import { getAuthToken } from "../../services/api";
 import { useToast } from "../../context/useToast";
 import "./style.css";
 
@@ -24,47 +19,20 @@ const CHAT_STORAGE_KEY = "huari_chat_history";
 
 const PRESET_QUESTIONS = [
     {
-        icon: RiMoneyDollarCircleLine,
         text: "Quais os gastos permitidos pela Cota Parlamentar (CEAP) e seus limites?",
         category: "Gastos Públicos",
     },
     {
-        icon: RiGovernmentLine,
         text: "Como funciona o rito de tramitação e aprovação de uma PEC no Congresso?",
         category: "Processo Legislativo",
     },
     {
-        icon: RiBookOpenLine,
         text: "Como funciona o cálculo do Quociente Eleitoral nas eleições proporcionais?",
         category: "Sistema Eleitoral",
     },
     {
-        icon: RiLightbulbLine,
-        text: "Como qualquer cidadão pode auditar a frequência e notas fiscais de um deputado?",
-        category: "Auditoria Cívica",
-    },
-];
-
-const CONTEXTUAL_CHIPS = [
-    {
-        label: "Gastos com cota (CEAP)",
-        prompt: "Quais os principais tipos de despesas permitidos pela Cota Parlamentar (CEAP) e como auditá-las?",
-    },
-    {
-        label: "Auditar notas fiscais",
-        prompt: "Como posso consultar e auditar as notas fiscais emitidas no reembolso da CEAP de um deputado?",
-    },
-    {
-        label: "Tramitação de PECs",
-        prompt: "Como funciona a tramitação e votação de uma Proposta de Emenda Constitucional (PEC) no Congresso?",
-    },
-    {
-        label: "Passagens e diárias",
-        prompt: "Como identificar e auditar gastos com passagens aéreas e diárias de gabinete parlamentar?",
-    },
-    {
-        label: "Quociente Eleitoral",
-        prompt: "Como funciona o cálculo do quociente eleitoral e partidário nas eleições legislativas proporcionais?",
+        text: "Como consultar notas fiscais de reembolso parlamentar e processos no TCU?",
+        category: "Fiscalização",
     },
 ];
 
@@ -73,13 +41,10 @@ const INITIAL_MESSAGES = [
         id: "msg-welcome",
         sender: "huari",
         timestamp: "Agora",
-        text: "Olá! Eu sou a **Huari**, sua assistente de inteligência cívica e transparência parlamentar. Posso ajudar você a analisar despesas de gabinetes, auditar notas fiscais da CEAP, acompanhar projetos de lei e fiscalizar o Congresso Nacional.\n\nComo posso ajudar na sua auditoria hoje?",
+        text: "Olá. Posso ajudar a consultar regras da **Cota Parlamentar (CEAP)**, traduzir projetos de lei em tramitação ou explicar o funcionamento do orçamento e do processo legislativo.",
     },
 ];
 
-/**
- * Safe React inline bold tokenizer (**bold**) without dangerouslySetInnerHTML.
- */
 function renderInlineBold(text) {
     if (!text) return null;
     const parts = String(text).split(/(\*\*.*?\*\*)/g);
@@ -92,36 +57,38 @@ function renderInlineBold(text) {
 }
 
 function renderFormattedMessage(text) {
-    return text.split("\n\n").map((paragraph, idx) => {
-        if (paragraph.startsWith("> ")) {
-            const rawQuote = paragraph.replace(/^>\s*/, "");
-            return (
-                <blockquote key={idx} className="bubble-quote">
-                    {renderInlineBold(rawQuote)}
-                </blockquote>
-            );
-        }
+    return String(text || "")
+        .split("\n\n")
+        .map((paragraph, idx) => {
+            if (paragraph.startsWith("> ")) {
+                const rawQuote = paragraph.replace(/^>\s*/, "");
+                return (
+                    <blockquote key={idx} className="bubble-quote">
+                        {renderInlineBold(rawQuote)}
+                    </blockquote>
+                );
+            }
 
-        const lines = paragraph.split("\n");
-        const isStructuredGroup = lines.every((line) => line.match(/^(\*|-|\d+\.)\s/));
+            const lines = paragraph
+                .split("\n")
+                .map((line) => line.replace(/^(\*|-|•|\d+\.)\s+/, "").trim())
+                .filter(Boolean);
 
-        if (isStructuredGroup) {
-            return (
-                <div key={idx} className="bubble-editorial-group">
-                    {lines.map((item, itemIdx) => {
-                        const cleanItem = item.replace(/^(\*|-|\d+\.)\s/, "");
-                        return (
+            if (lines.length > 1) {
+                return (
+                    <div key={idx} className="bubble-editorial-group">
+                        {lines.map((cleanItem, itemIdx) => (
                             <p key={itemIdx} className="bubble-editorial-item">
                                 {renderInlineBold(cleanItem)}
                             </p>
-                        );
-                    })}
-                </div>
-            );
-        }
+                        ))}
+                    </div>
+                );
+            }
 
-        return <p key={idx}>{renderInlineBold(paragraph)}</p>;
-    });
+            const singleClean = paragraph.replace(/^(\*|-|•|\d+\.)\s+/, "");
+            return <p key={idx}>{renderInlineBold(singleClean)}</p>;
+        });
 }
 
 export default function ChatHuari() {
@@ -129,7 +96,6 @@ export default function ChatHuari() {
     const navigate = useNavigate();
     const toast = useToast();
 
-    // Recover chat conversation from sessionStorage to avoid context loss on navigation
     const [messages, setMessages] = useState(() => {
         try {
             const saved = sessionStorage.getItem(CHAT_STORAGE_KEY);
@@ -148,10 +114,18 @@ export default function ChatHuari() {
     const [inputPrompt, setInputPrompt] = useState("");
     const [isTyping, setIsTyping] = useState(false);
     const [copiedId, setCopiedId] = useState(null);
+    const [lessonContext, setLessonContext] = useState(
+        () => location.state?.lessonContext || ""
+    );
+    const [dynamicTopics, setDynamicTopics] = useState([]);
+    const [historyOpen, setHistoryOpen] = useState(false);
+    const [savedHistory, setSavedHistory] = useState([]);
+    const [loadingHistory, setLoadingHistory] = useState(false);
+
     const messagesEndRef = useRef(null);
     const hasHandledInitialPrompt = useRef(false);
+    const isAuthenticated = Boolean(getAuthToken());
 
-    // Persist conversation updates to sessionStorage
     useEffect(() => {
         try {
             sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages));
@@ -160,76 +134,159 @@ export default function ChatHuari() {
         }
     }, [messages]);
 
-    const scrollToBottom = () => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    };
+    const loadSavedHistory = useCallback(async () => {
+        if (!getAuthToken()) return;
+        setLoadingHistory(true);
+        try {
+            const items = await chatService.getHistory(0, 20);
+            setSavedHistory(Array.isArray(items) ? items : []);
+        } catch {
+            // Mantém histórico atual em caso de falha silenciosa
+        } finally {
+            setLoadingHistory(false);
+        }
+    }, []);
 
     useEffect(() => {
-        scrollToBottom();
+        if (isAuthenticated) {
+            loadSavedHistory();
+        }
+    }, [isAuthenticated, loadSavedHistory]);
+
+    useEffect(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }, [messages, isTyping]);
 
-    const handleSendMessage = useCallback(async (textToSend) => {
-        const query = (textToSend || inputPrompt).trim();
-        if (!query) return;
+    const handleSendMessage = useCallback(
+        async (textToSend, contextOverride) => {
+            const query = (textToSend || inputPrompt).trim();
+            if (!query) return;
 
-        const userMessage = {
-            id: `usr-${Date.now()}`,
-            sender: "user",
-            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-            text: query,
-        };
+            const activeContext =
+                contextOverride !== undefined ? contextOverride : lessonContext;
 
-        const history = messages
-            .filter((m) => m.id !== "msg-welcome")
-            .map((m) => ({
-                role: m.sender === "user" ? "user" : "assistant",
-                content: m.text,
-            }));
-
-        setMessages((prev) => [...prev, userMessage]);
-        setInputPrompt("");
-        setIsTyping(true);
-
-        try {
-            const result = await chatService.sendMessage(query, history);
-            const aiMessage = {
-                id: `ai-${Date.now()}`,
-                sender: "huari",
-                timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-                text: result.response,
+            const userMessage = {
+                id: `usr-${Date.now()}`,
+                sender: "user",
+                timestamp: new Date().toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                }),
+                text: query,
             };
-            setMessages((prev) => [...prev, aiMessage]);
-        } catch (err) {
-            const errorMessage = {
-                id: `err-${Date.now()}`,
-                sender: "huari",
-                timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-                text: `Houve uma instabilidade na consulta de inteligência cívica: ${err.message || 'Verifique sua conexão e tente novamente.'}`,
-            };
-            setMessages((prev) => [...prev, errorMessage]);
-        } finally {
-            setIsTyping(false);
-        }
-    }, [inputPrompt, messages]);
 
-    // Check for initial prompt passed from other pages (e.g. ParliamentarianAnalysis)
+            const history = messages
+                .filter((m) => m.id !== "msg-welcome")
+                .map((m) => ({
+                    role: m.sender === "user" ? "user" : "assistant",
+                    content: m.text,
+                }));
+
+            setMessages((prev) => [...prev, userMessage]);
+            setInputPrompt("");
+            setIsTyping(true);
+
+            try {
+                const result = await chatService.sendMessage(query, history, {
+                    lessonContext: activeContext || undefined,
+                });
+                const aiMessage = {
+                    id: result.id ? `ai-${result.id}` : `ai-${Date.now()}`,
+                    historyId: result.id || null,
+                    sender: "huari",
+                    timestamp: new Date().toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                    }),
+                    text: result.response,
+                };
+                setMessages((prev) => [...prev, aiMessage]);
+                if (
+                    Array.isArray(result.suggestedTopics) &&
+                    result.suggestedTopics.length > 0
+                ) {
+                    setDynamicTopics(result.suggestedTopics);
+                }
+                if (getAuthToken()) {
+                    loadSavedHistory();
+                }
+            } catch (err) {
+                const errorMessage = {
+                    id: `err-${Date.now()}`,
+                    sender: "huari",
+                    timestamp: new Date().toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                    }),
+                    text: `Não foi possível concluir a consulta: ${
+                        err.message || "Verifique sua conexão e tente novamente."
+                    }`,
+                };
+                setMessages((prev) => [...prev, errorMessage]);
+            } finally {
+                setIsTyping(false);
+            }
+        },
+        [inputPrompt, messages, lessonContext, loadSavedHistory]
+    );
+
     useEffect(() => {
+        if (location.state?.lessonContext) {
+            setLessonContext(location.state.lessonContext);
+        }
         if (location.state?.initialPrompt && !hasHandledInitialPrompt.current) {
             hasHandledInitialPrompt.current = true;
             const prompt = location.state.initialPrompt;
+            const ctx = location.state.lessonContext || "";
             navigate(location.pathname, { replace: true, state: {} });
-            handleSendMessage(prompt);
+            handleSendMessage(prompt, ctx);
         }
     }, [location.state, location.pathname, navigate, handleSendMessage]);
 
     const handleClearChat = () => {
         setMessages(INITIAL_MESSAGES);
+        setDynamicTopics([]);
+        setLessonContext("");
         try {
             sessionStorage.removeItem(CHAT_STORAGE_KEY);
         } catch (e) {
             console.error("Failed to clear chat history", e);
         }
-        toast?.info?.("Conversa reiniciada com sucesso.");
+        toast?.info?.("Conversa reiniciada.");
+    };
+
+    const handleSelectHistoryItem = (item) => {
+        if (!item) return;
+        const timeLabel = item.queriedAt
+            ? new Date(item.queriedAt).toLocaleDateString("pt-BR")
+            : "Salvo";
+        setMessages([
+            INITIAL_MESSAGES[0],
+            {
+                id: `hist-usr-${item.id}`,
+                sender: "user",
+                timestamp: timeLabel,
+                text: item.question,
+            },
+            {
+                id: `hist-ai-${item.id}`,
+                historyId: item.id,
+                sender: "huari",
+                timestamp: timeLabel,
+                text: item.answer,
+            },
+        ]);
+        setHistoryOpen(false);
+    };
+
+    const handleDeleteHistoryItem = async (id) => {
+        try {
+            await chatService.deleteHistory(id);
+            setSavedHistory((prev) => prev.filter((item) => item.id !== id));
+            toast?.info?.("Registro removido do histórico.");
+        } catch (err) {
+            toast?.error?.(err?.message || "Não foi possível remover este registro.");
+        }
     };
 
     const handleCopyAnalysis = async (id, text) => {
@@ -247,56 +304,120 @@ export default function ChatHuari() {
                 document.body.removeChild(textArea);
             }
             setCopiedId(id);
-            toast?.success?.("Análise copiada para a área de transferência!");
-            setTimeout(() => setCopiedId(null), 2500);
-        } catch (e) {
-            console.error("Failed to copy text", e);
-            toast?.error?.("Não foi possível copiar o texto automaticamente.");
+            setTimeout(() => setCopiedId(null), 2000);
+        } catch {
+            toast?.error?.("Não foi possível copiar o texto.");
         }
     };
 
     return (
         <div className="chat-page-container">
-            {/* Chat Top Header */}
             <header className="chat-header">
                 <div className="chat-header-left">
                     <div className="chat-agent-avatar">
-                        <img src={logoHuari} alt="Huari AI" />
-                        <span className="online-indicator" title="IA Ativa" />
+                        <img src={logoHuari} alt="Huari" />
                     </div>
                     <div className="chat-agent-meta">
-                        <div className="agent-name-row">
-                            <h1>Huari Civic AI</h1>
-                            <span className="agent-badge">Inteligência Cívica</span>
-                        </div>
-                        <p>Assistente de Auditoria Cívica e Dados Parlamentares</p>
+                        <h1>Huari IA</h1>
+                        <p>Consultas sobre gastos parlamentares, projetos de lei e orçamento</p>
                     </div>
                 </div>
 
                 <div className="chat-header-actions">
+                    {isAuthenticated && (
+                        <button
+                            type="button"
+                            className={`chat-header-btn ${historyOpen ? "is-active" : ""}`}
+                            onClick={() => {
+                                setHistoryOpen((prev) => !prev);
+                                if (!historyOpen) loadSavedHistory();
+                            }}
+                        >
+                            <RiHistoryLine size={17} aria-hidden="true" />
+                            <span>Histórico ({savedHistory.length})</span>
+                        </button>
+                    )}
+
                     <button
                         type="button"
                         className="chat-header-btn"
                         onClick={handleClearChat}
-                        title="Limpar e iniciar nova conversa"
+                        title="Reiniciar conversa"
                     >
-                        <RiRefreshLine size={18} aria-hidden="true" />
-                        <span>Nova Conversa</span>
+                        <RiRefreshLine size={17} aria-hidden="true" />
+                        <span>Nova conversa</span>
                     </button>
                 </div>
             </header>
 
-            {/* Chat Body */}
-            <div className="chat-body">
-                {/* Transparency banner */}
-                <div className="chat-transparency-banner">
-                    <RiInformationLine size={20} aria-hidden="true" />
-                    <p>
-                        As análises da Huari AI são fundamentadas em dados abertos oficiais da Câmara dos Deputados, Senado Federal e TCU, apresentadas com rigor e imparcialidade técnica.
-                    </p>
-                </div>
+            {historyOpen && (
+                <aside className="chat-history-panel" aria-label="Histórico de consultas salvas">
+                    <div className="chat-history-panel-header">
+                        <strong>Consultas anteriores</strong>
+                        <button
+                            type="button"
+                            className="chat-history-close-btn"
+                            onClick={() => setHistoryOpen(false)}
+                            aria-label="Fechar histórico"
+                        >
+                            <RiCloseLine size={18} />
+                        </button>
+                    </div>
 
-                {/* Messages stream */}
+                    {loadingHistory ? (
+                        <p className="chat-history-empty">Carregando histórico...</p>
+                    ) : savedHistory.length === 0 ? (
+                        <p className="chat-history-empty">
+                            Nenhuma pergunta salva na sua conta até o momento.
+                        </p>
+                    ) : (
+                        <div className="chat-history-list">
+                            {savedHistory.map((item) => (
+                                <div key={item.id} className="chat-history-item">
+                                    <button
+                                        type="button"
+                                        className="chat-history-select-btn"
+                                        onClick={() => handleSelectHistoryItem(item)}
+                                    >
+                                        <span className="chat-history-question">
+                                            {item.question}
+                                        </span>
+                                        {item.queriedAt && (
+                                            <span className="chat-history-date tabular-nums">
+                                                {new Date(item.queriedAt).toLocaleDateString("pt-BR")}
+                                            </span>
+                                        )}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="chat-history-delete-btn"
+                                        onClick={() => handleDeleteHistoryItem(item.id)}
+                                        title="Remover consulta do histórico"
+                                        aria-label="Remover consulta do histórico"
+                                    >
+                                        <RiDeleteBinLine size={15} />
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </aside>
+            )}
+
+            <div className="chat-body">
+                {lessonContext && (
+                    <div className="chat-context-bar">
+                        <span>Contexto ativo: <strong>{lessonContext}</strong></span>
+                        <button
+                            type="button"
+                            className="chat-context-clear"
+                            onClick={() => setLessonContext("")}
+                        >
+                            Remover
+                        </button>
+                    </div>
+                )}
+
                 <div className="chat-messages-container">
                     {messages.map((msg) => {
                         const isHuari = msg.sender === "huari";
@@ -306,22 +427,10 @@ export default function ChatHuari() {
                                 key={msg.id}
                                 className={`chat-bubble-row ${isHuari ? "bubble-huari" : "bubble-user"}`}
                             >
-                                <div className="bubble-avatar">
-                                    {isHuari ? (
-                                        <div className="avatar-huari-icon" aria-hidden="true">
-                                            <RiSparkling2Line size={18} />
-                                        </div>
-                                    ) : (
-                                        <div className="avatar-user-icon" aria-hidden="true">
-                                            <RiUser3Line size={18} />
-                                        </div>
-                                    )}
-                                </div>
-
                                 <div className="bubble-content-box">
                                     <div className="bubble-meta">
                                         <span className="bubble-sender-name">
-                                            {isHuari ? "Huari AI" : "Você"}
+                                            {isHuari ? "Huari" : "Você"}
                                         </span>
                                         <span className="bubble-time">{msg.timestamp}</span>
                                     </div>
@@ -330,42 +439,24 @@ export default function ChatHuari() {
                                         {renderFormattedMessage(msg.text)}
                                     </div>
 
-                                    {isHuari && (
+                                    {isHuari && msg.id !== "msg-welcome" && (
                                         <div className="bubble-actions">
                                             <button
                                                 type="button"
-                                                className={`bubble-action-btn copy-analysis-btn ${copiedId === msg.id ? "is-copied" : ""}`}
+                                                className={`bubble-action-btn ${copiedId === msg.id ? "is-copied" : ""}`}
                                                 onClick={() => handleCopyAnalysis(msg.id, msg.text)}
-                                                title="Copiar análise da Huari AI para a área de transferência"
-                                                aria-label="Copiar análise da Huari AI"
                                             >
                                                 {copiedId === msg.id ? (
                                                     <>
-                                                        <RiCheckLine size={15} aria-hidden="true" />
-                                                        <span>Análise Copiada!</span>
+                                                        <RiCheckLine size={14} aria-hidden="true" />
+                                                        <span>Copiado</span>
                                                     </>
                                                 ) : (
                                                     <>
-                                                        <RiFileCopyLine size={15} aria-hidden="true" />
-                                                        <span>Copiar Análise</span>
+                                                        <RiFileCopyLine size={14} aria-hidden="true" />
+                                                        <span>Copiar texto</span>
                                                     </>
                                                 )}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="bubble-action-btn"
-                                                title="Resposta útil"
-                                                aria-label="Marcar resposta como útil"
-                                            >
-                                                <RiThumbUpLine size={14} />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="bubble-action-btn"
-                                                title="Não foi útil"
-                                                aria-label="Marcar resposta como não útil"
-                                            >
-                                                <RiThumbDownLine size={14} />
                                             </button>
                                         </div>
                                     )}
@@ -376,12 +467,10 @@ export default function ChatHuari() {
 
                     {isTyping && (
                         <div className="chat-bubble-row bubble-huari">
-                            <div className="bubble-avatar">
-                                <div className="avatar-huari-icon" aria-hidden="true">
-                                    <RiSparkling2Line size={18} />
-                                </div>
-                            </div>
-                            <div className="bubble-content-box typing-indicator-box" aria-label="Huari AI está redigindo a resposta">
+                            <div
+                                className="bubble-content-box typing-indicator-box"
+                                aria-label="Redigindo resposta"
+                            >
                                 <span className="typing-dot" />
                                 <span className="typing-dot" />
                                 <span className="typing-dot" />
@@ -392,36 +481,40 @@ export default function ChatHuari() {
                     <div ref={messagesEndRef} />
                 </div>
 
-                {/* Preset Suggestions */}
-                {messages.length <= 2 && (
+                {messages.length <= 1 && (
                     <div className="chat-suggestions-section">
-                        <span className="suggestions-title">Perguntas sugeridas sobre transparência e fiscalização:</span>
                         <div className="suggestions-grid">
-                            {PRESET_QUESTIONS.map((preset, index) => {
-                                const Icon = preset.icon;
-                                return (
-                                    <button
-                                        key={index}
-                                        type="button"
-                                        className="suggestion-card"
-                                        onClick={() => handleSendMessage(preset.text)}
-                                    >
-                                        <div className="suggestion-icon" aria-hidden="true">
-                                            <Icon size={18} />
-                                        </div>
-                                        <div className="suggestion-info">
-                                            <span className="suggestion-category">{preset.category}</span>
-                                            <p className="suggestion-text">{preset.text}</p>
-                                        </div>
-                                    </button>
-                                );
-                            })}
+                            {PRESET_QUESTIONS.map((preset, index) => (
+                                <button
+                                    key={index}
+                                    type="button"
+                                    className="suggestion-card"
+                                    onClick={() => handleSendMessage(preset.text)}
+                                >
+                                    <span className="suggestion-category">{preset.category}</span>
+                                    <p className="suggestion-text">{preset.text}</p>
+                                </button>
+                            ))}
                         </div>
+                    </div>
+                )}
+
+                {dynamicTopics.length > 0 && !isTyping && (
+                    <div className="chat-dynamic-topics">
+                        {dynamicTopics.map((topic, idx) => (
+                            <button
+                                key={idx}
+                                type="button"
+                                className="chat-chip-btn"
+                                onClick={() => handleSendMessage(topic)}
+                            >
+                                {topic}
+                            </button>
+                        ))}
                     </div>
                 )}
             </div>
 
-            {/* Input Bar with Contextual Chips */}
             <div className="chat-input-bar">
                 <form
                     className="chat-input-form"
@@ -433,11 +526,11 @@ export default function ChatHuari() {
                     <input
                         type="text"
                         className="chat-text-input"
-                        placeholder="Pergunte sobre parlamentares, despesas da CEAP, projetos de lei ou votações..."
+                        placeholder="Pergunte sobre parlamentares, despesas da CEAP ou projetos de lei..."
                         value={inputPrompt}
                         onChange={(e) => setInputPrompt(e.target.value)}
                         disabled={isTyping}
-                        aria-label="Mensagem para Huari AI"
+                        aria-label="Mensagem para Huari IA"
                     />
 
                     <button
@@ -446,36 +539,10 @@ export default function ChatHuari() {
                         disabled={!inputPrompt.trim() || isTyping}
                         aria-label="Enviar mensagem"
                     >
-                        <RiSendPlane2Fill size={19} aria-hidden="true" />
+                        <RiSendPlane2Fill size={18} aria-hidden="true" />
                         <span>Enviar</span>
                     </button>
                 </form>
-
-                {/* Contextual Suggestion Chips */}
-                <div className="chat-chips-scroll" role="region" aria-label="Sugestões contextuais de auditoria">
-                    <span className="chat-chips-label">
-                        <RiLightbulbLine size={14} aria-hidden="true" />
-                        <span>Sugestões:</span>
-                    </span>
-                    <div className="chat-chips-list">
-                        {CONTEXTUAL_CHIPS.map((chip, idx) => (
-                            <button
-                                key={idx}
-                                type="button"
-                                className="chat-chip-btn"
-                                onClick={() => handleSendMessage(chip.prompt)}
-                                disabled={isTyping}
-                                title={chip.prompt}
-                            >
-                                {chip.label}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                <p className="chat-disclaimer">
-                    A Huari AI utiliza dados abertos oficiais da Câmara dos Deputados e Senado Federal. Sempre consulte as notas e diários oficiais.
-                </p>
             </div>
         </div>
     );
