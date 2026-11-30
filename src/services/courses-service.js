@@ -225,9 +225,28 @@ async function resolveAuthorId(payload) {
 
     const created = await apiClient('/autores', {
         method: 'POST',
-        body: { name: desiredName, channelName: desiredName },
+        body: {
+            channelName: desiredName,
+            channelUrl:
+                /^https?:\/\/.+/i.test(String(payload.channelUrl || ''))
+                    ? payload.channelUrl.trim()
+                    : `https://www.youtube.com/@${slugify(desiredName)}`,
+        },
     });
     return created?.id || 1;
+}
+
+function resolveCourseVideoUrl(payload, fallbackSeed = '') {
+    const direct = String(payload?.videoUrl || '').trim();
+    if (/^https?:\/\/.+/i.test(direct)) {
+        return direct;
+    }
+    const firstLessonUrl = String(payload?.modules?.[0]?.lessons?.[0]?.videoUrl || '').trim();
+    if (/^https?:\/\/.+/i.test(firstLessonUrl)) {
+        return firstLessonUrl;
+    }
+    const suffix = fallbackSeed || `${slugify(payload?.title)}-${Date.now().toString(36)}`;
+    return `https://www.youtube.com/watch?v=${suffix}`;
 }
 
 function buildLessonVideoUrl(lesson, courseId, modIndex, lessonIndex) {
@@ -388,9 +407,7 @@ export const coursesService = {
         const requestBody = {
             title: payload.title,
             description: payload.description || 'Trilha de formação cívica e auditoria cidadã.',
-            videoUrl: /^https?:\/\/.+/i.test(String(payload.videoUrl || ''))
-                ? payload.videoUrl.trim()
-                : undefined,
+            videoUrl: resolveCourseVideoUrl(payload),
             categoryId,
             authorId,
         };
@@ -434,9 +451,7 @@ export const coursesService = {
         const requestBody = {
             title: payload.title,
             description: payload.description || 'Trilha de formação cívica e auditoria cidadã.',
-            videoUrl: /^https?:\/\/.+/i.test(String(payload.videoUrl || ''))
-                ? payload.videoUrl.trim()
-                : undefined,
+            videoUrl: resolveCourseVideoUrl(payload),
             categoryId,
             authorId,
         };
@@ -570,5 +585,170 @@ export const coursesService = {
                 status: completed ? 'COMPLETED' : 'IN_PROGRESS',
             },
         });
+    },
+
+    async getCategoryById(id) {
+        if (!id || USE_MOCKS) return null;
+        return apiClient(`/categorias/${encodeURIComponent(id)}`);
+    },
+
+    async createCategory({ name, description }) {
+        return apiClient('/categorias', {
+            method: 'POST',
+            body: { name, description },
+        });
+    },
+
+    async updateCategory(id, { name, description }) {
+        return apiClient(`/categorias/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            body: { name, description },
+        });
+    },
+
+    async deleteCategory(id) {
+        await apiClient(`/categorias/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+        });
+        return { success: true, id };
+    },
+
+    async getAuthors({ page = 0, size = 100 } = {}) {
+        if (USE_MOCKS) return [];
+        const res = await apiClient('/autores', { params: { page, size } });
+        return Array.isArray(res) ? res : res?.content ?? [];
+    },
+
+    async getAuthorById(id) {
+        if (!id || USE_MOCKS) return null;
+        return apiClient(`/autores/${encodeURIComponent(id)}`);
+    },
+
+    async createAuthor({ channelName, channelUrl }) {
+        return apiClient('/autores', {
+            method: 'POST',
+            body: {
+                channelName,
+                channelUrl:
+                    channelUrl || `https://www.youtube.com/@${slugify(channelName)}`,
+            },
+        });
+    },
+
+    async updateAuthor(id, { channelName, channelUrl }) {
+        return apiClient(`/autores/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            body: {
+                channelName,
+                channelUrl:
+                    channelUrl || `https://www.youtube.com/@${slugify(channelName)}`,
+            },
+        });
+    },
+
+    async deleteAuthor(id) {
+        await apiClient(`/autores/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+        });
+        return { success: true, id };
+    },
+
+    async getModules({ courseId, page = 0, size = 100 } = {}) {
+        if (USE_MOCKS) return [];
+        const res = await apiClient('/modulos', {
+            params: { courseId: courseId || undefined, page, size },
+        });
+        return Array.isArray(res) ? res : res?.content ?? [];
+    },
+
+    async getModuleById(id) {
+        if (!id || USE_MOCKS) return null;
+        return apiClient(`/modulos/${encodeURIComponent(id)}`);
+    },
+
+    async deleteModule(id) {
+        await apiClient(`/modulos/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+        });
+        return { success: true, id };
+    },
+
+    async getLessons({ moduleId, page = 0, size = 100 } = {}) {
+        if (USE_MOCKS) return [];
+        const res = await apiClient('/aulas', {
+            params: { moduleId: moduleId || undefined, page, size },
+        });
+        return Array.isArray(res) ? res : res?.content ?? [];
+    },
+
+    async getLessonById(id) {
+        if (!id || USE_MOCKS) return null;
+        return apiClient(`/aulas/${encodeURIComponent(id)}`);
+    },
+
+    async deleteLesson(id) {
+        await apiClient(`/aulas/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+        });
+        return { success: true, id };
+    },
+
+    async getEnrollments({ userId, page = 0, size = 100 } = {}) {
+        if (USE_MOCKS) return [];
+        const res = await apiClient('/matriculas', {
+            params: { userId: userId || undefined, page, size },
+        });
+        return Array.isArray(res) ? res : res?.content ?? [];
+    },
+
+    async getEnrollmentById(id) {
+        if (!id || USE_MOCKS) return null;
+        return apiClient(`/matriculas/${encodeURIComponent(id)}`);
+    },
+
+    async updateEnrollmentStatus(id, status) {
+        return apiClient(`/matriculas/${encodeURIComponent(id)}/status`, {
+            method: 'PATCH',
+            params: { status },
+        });
+    },
+
+    async deleteEnrollment(id) {
+        await apiClient(`/matriculas/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+        });
+        return { success: true, id };
+    },
+
+    async getLessonProgress({ courseId, userId, page = 0, size = 200 } = {}) {
+        if (USE_MOCKS) return [];
+        const res = await apiClient('/progresso-aulas', {
+            params: {
+                courseId: courseId || undefined,
+                userId: userId || undefined,
+                page,
+                size,
+            },
+        });
+        return Array.isArray(res) ? res : res?.content ?? [];
+    },
+
+    async getLessonProgressById(id) {
+        if (!id || USE_MOCKS) return null;
+        return apiClient(`/progresso-aulas/${encodeURIComponent(id)}`);
+    },
+
+    async updateLessonProgress(id, { lessonId, status }) {
+        return apiClient(`/progresso-aulas/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            body: { lessonId, status },
+        });
+    },
+
+    async deleteLessonProgress(id) {
+        await apiClient(`/progresso-aulas/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+        });
+        return { success: true, id };
     },
 };
