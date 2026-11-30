@@ -272,7 +272,15 @@ export async function apiClient(endpoint, options = {}) {
         const data = await response.json().catch(() => null);
 
         if (!response.ok) {
-            const message = data?.message || data?.error || `HTTP error ${response.status}`;
+            const baseMessage = data?.message || data?.error || `Erro HTTP ${response.status}`;
+            const details = Array.isArray(data?.details) && data.details.length > 0
+                ? data.details.join(' · ')
+                : null;
+            const message = details && baseMessage === 'One or more fields are invalid'
+                ? details
+                : details
+                    ? `${baseMessage}: ${details}`
+                    : baseMessage;
             throw new ApiError(message, response.status, data);
         }
 
