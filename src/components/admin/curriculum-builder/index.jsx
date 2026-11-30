@@ -37,12 +37,7 @@ export default function CurriculumBuilder({
     return (
         <div className="admin-curriculum-wrapper">
             <div className="admin-curriculum-header">
-                <div>
-                    <h2 className="admin-curriculum-title">Grade Curricular</h2>
-                    <p style={{ margin: '0.2rem 0 0', fontSize: '0.86rem', color: 'var(--text-tertiary)' }}>
-                        Organize os módulos e clique em qualquer aula para configurar vídeo, resumo e materiais.
-                    </p>
-                </div>
+                <h2 className="admin-curriculum-title">Grade Curricular</h2>
                 <Button type="button" variant="secondary" onClick={onAddModule}>
                     <FiPlus size={16} /> Adicionar módulo
                 </Button>

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import { FiPlus, FiTrash2, FiUploadCloud, FiEye } from 'react-icons/fi';
+import { FiPlus, FiTrash2, FiEye } from 'react-icons/fi';
 import CourseCard from '../../course-card';
 import { AVAILABLE_CATEGORIES, COURSE_LEVELS } from '../../../schemas/course-validation';
 import { coursesService } from '../../../services/courses-service';
@@ -184,9 +184,6 @@ export default function CourseMetadataForm({
                         onChange={(e) => onFieldChange('image', e.target.value)}
                     />
                     {errors.image && <span className="admin-field-error">{errors.image}</span>}
-                    <span className="admin-field-hint">
-                        <FiUploadCloud size={14} /> Informe um endereço http/https válido para exibir uma imagem de capa.
-                    </span>
                 </div>
 
                 <div className="admin-field-group">

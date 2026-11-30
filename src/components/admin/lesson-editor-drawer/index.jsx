@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { motion, AnimatePresence } from 'motion/react';
-import { FiX, FiPlus, FiTrash2, FiUploadCloud, FiVideo } from 'react-icons/fi';
+import { FiX, FiPlus, FiTrash2, FiVideo } from 'react-icons/fi';
 import Button from '../../button';
 import VideoPlayer from '../../video-player';
 import './style.css';
@@ -204,17 +204,11 @@ export default function LessonEditorDrawer({
                                     >
                                         <FiPlus size={14} /> Adicionar link de material
                                     </button>
-                                    <span className="admin-field-hint">
-                                        <FiUploadCloud size={14} /> Cole links externos http/https de apostilas ou guias de apoio.
-                                    </span>
                                 </div>
                             </div>
                         </div>
 
                         <div className="lesson-drawer-footer">
-                            <span style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)' }}>
-                                As alterações entram no rascunho da trilha automaticamente.
-                            </span>
                             <Button type="button" variant="primary" onClick={onClose}>
                                 Concluir edição
                             </Button>
