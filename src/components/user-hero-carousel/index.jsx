@@ -5,63 +5,48 @@ import {
     RiArrowRightLine,
     RiArrowLeftSLine,
     RiArrowRightSLine,
-    RiBookOpenLine,
-    RiSparklingLine,
-    RiCheckDoubleLine,
-    RiFilePdfLine,
-    RiTimeLine,
 } from 'react-icons/ri';
 import './style.css';
 
 const SLIDES = [
     {
         id: 'transparency',
-        glowClass: '',
-        kicker: 'Informações de Hoje — Fiscalização Cidadã',
-        title: 'Transparência política na ponta dos seus dedos',
+        kicker: 'Congresso Nacional',
+        title: 'Acompanhamento de mandatos e gastos públicos',
         description:
-            'Acompanhe despesas com a Cota Parlamentar (CEAP) em tempo real, veja a frequência em plenário e consulte o histórico de votações nominais de deputados e senadores.',
+            'Consulte notas fiscais da Cota Parlamentar, projetos de lei em tramitação na Câmara e no Senado e registros públicos do Tribunal de Contas.',
         actions: [
-            { label: 'Ver Legisladores', path: '/lawmakers', variant: 'primary', icon: RiArrowRightLine },
-            { label: 'Explorar Cursos', path: '/learn', variant: 'secondary', icon: RiBookOpenLine },
-            { label: 'Perguntar à IA', path: '/chat', variant: 'outline', icon: RiSparklingLine },
+            { label: 'Consultar parlamentares', path: '/lawmakers', variant: 'primary' },
+            { label: 'Trilhas de formação', path: '/learn', variant: 'secondary' },
         ],
     },
     {
         id: 'courses',
-        glowClass: 'user-hero-bg-glow--accent',
-        kicker: 'Destaque da Academia — Nova Trilha Disponível',
-        title: 'Domine a Auditoria do Orçamento Municipal & Federal',
+        kicker: 'Academia Cívica',
+        title: 'Formação prática sobre orçamento e processo legislativo',
         description:
-            'Trilhas 100% gratuitas e práticas desenvolvidas por especialistas para capacitar qualquer cidadão a auditar compras públicas, emendas e licitações na sua cidade.',
-        tags: [
-            { label: '6 Aulas Práticas', icon: RiTimeLine },
-            { label: 'Guias em PDF', icon: RiFilePdfLine },
-            { label: 'Certificação Aberta', icon: RiCheckDoubleLine },
-        ],
+            'Aulas diretas sobre funcionamento da Lei Orçamentária Anual, execução de emendas parlamentares e pedidos pela Lei de Acesso à Informação.',
         actions: [
-            { label: 'Acessar Trilha de Orçamento', path: '/learn', variant: 'primary', icon: RiArrowRightLine },
-            { label: 'Ver Todas as Trilhas', path: '/learn', variant: 'secondary', icon: RiBookOpenLine },
+            { label: 'Acessar catálogo de trilhas', path: '/learn', variant: 'primary' },
+            { label: 'Diretório legislativo', path: '/lawmakers', variant: 'outline' },
         ],
     },
     {
         id: 'ai',
-        glowClass: 'user-hero-bg-glow--ai',
-        kicker: 'Dica de Uso — Huari Civic AI',
-        title: 'Tire dúvidas e audite dados complexos com a Huari AI',
+        kicker: 'Assistente Cívica',
+        title: 'Tradução de projetos de lei e consulta a dados abertos',
         description:
-            'Converse em português simples e receba análises transparentes a partir de dados abertos oficiais da Câmara dos Deputados e do Senado.',
-        promptSuggestion: 'Exemplo: "Qual parlamentar gastou mais com cota parlamentar no último mês?"',
+            'Tire dúvidas sobre regras parlamentares e peça explicações em linguagem simples sobre matérias legislativas e prestação de contas.',
         actions: [
-            { label: 'Abrir Chat Huari', path: '/chat', variant: 'primary', icon: RiSparklingLine },
-            { label: 'Como Funciona a Auditoria', path: '/learn', variant: 'outline', icon: RiArrowRightLine },
+            { label: 'Abrir conversa', path: '/chat', variant: 'primary' },
+            { label: 'Ver projetos e mandatos', path: '/lawmakers', variant: 'outline' },
         ],
     },
 ];
 
 const slideVariants = {
     enter: (direction) => ({
-        x: direction > 0 ? 120 : -120,
+        x: direction > 0 ? 80 : -80,
         opacity: 0,
     }),
     center: {
@@ -69,15 +54,15 @@ const slideVariants = {
         opacity: 1,
         transition: {
             x: { type: 'spring', stiffness: 320, damping: 30 },
-            opacity: { duration: 0.22 },
+            opacity: { duration: 0.2 },
         },
     },
     exit: (direction) => ({
-        x: direction > 0 ? -120 : 120,
+        x: direction > 0 ? -80 : 80,
         opacity: 0,
         transition: {
             x: { type: 'spring', stiffness: 320, damping: 30 },
-            opacity: { duration: 0.18 },
+            opacity: { duration: 0.16 },
         },
     }),
 };
@@ -89,12 +74,9 @@ export default function UserHeroCarousel() {
 
     const activeIndex = ((page % SLIDES.length) + SLIDES.length) % SLIDES.length;
 
-    const paginate = useCallback(
-        (newDirection) => {
-            setPage(([prevPage]) => [prevPage + newDirection, newDirection]);
-        },
-        []
-    );
+    const paginate = useCallback((newDirection) => {
+        setPage(([prevPage]) => [prevPage + newDirection, newDirection]);
+    }, []);
 
     const goToSlide = (targetIndex) => {
         const diff = targetIndex - activeIndex;
@@ -103,12 +85,11 @@ export default function UserHeroCarousel() {
         }
     };
 
-    // Autoplay com pausa ao passar o mouse ou segurar
     useEffect(() => {
         if (isHovered) return undefined;
         const timer = setInterval(() => {
             paginate(1);
-        }, 6500);
+        }, 7000);
 
         return () => clearInterval(timer);
     }, [isHovered, paginate]);
@@ -118,20 +99,17 @@ export default function UserHeroCarousel() {
     return (
         <section
             className="user-hero-carousel"
-            aria-label="Carrossel de Informações de Hoje"
+            aria-label="Destaques da plataforma"
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
         >
-            <div className={`user-hero-bg-glow ${activeSlide.glowClass}`} aria-hidden="true" />
-
-            {/* Setas Laterais de Navegação */}
             <button
                 type="button"
                 className="user-hero-arrow-btn user-hero-arrow-btn--prev"
                 onClick={() => paginate(-1)}
                 aria-label="Slide anterior"
             >
-                <RiArrowLeftSLine size={24} />
+                <RiArrowLeftSLine size={22} />
             </button>
 
             <button
@@ -140,10 +118,9 @@ export default function UserHeroCarousel() {
                 onClick={() => paginate(1)}
                 aria-label="Próximo slide"
             >
-                <RiArrowRightSLine size={24} />
+                <RiArrowRightSLine size={22} />
             </button>
 
-            {/* Conteúdo Animado com AnimatePresence e Swipe / Drag */}
             <div className="user-hero-slide-wrapper">
                 <AnimatePresence custom={direction} mode="wait" initial={false}>
                     <motion.div
@@ -155,7 +132,7 @@ export default function UserHeroCarousel() {
                         exit="exit"
                         drag="x"
                         dragConstraints={{ left: 0, right: 0 }}
-                        dragElastic={0.4}
+                        dragElastic={0.35}
                         onDragEnd={(_, { offset, velocity }) => {
                             const swipe = Math.abs(offset.x) * velocity.x;
                             if (swipe < -8000 || offset.x < -60) {
@@ -167,67 +144,33 @@ export default function UserHeroCarousel() {
                         className="user-hero-slide"
                     >
                         <div className="user-hero-content">
-                            <span className="user-hero-kicker-badge">
-                                <span className="user-hero-kicker-dot" aria-hidden="true" />
-                                <span>{activeSlide.kicker}</span>
-                            </span>
+                            <span className="user-hero-kicker">{activeSlide.kicker}</span>
 
                             <h1 className="user-hero-title">{activeSlide.title}</h1>
 
                             <p className="user-hero-description">{activeSlide.description}</p>
 
-                            {/* Tags destacadas (Slide 2) */}
-                            {activeSlide.tags && (
-                                <div className="user-hero-tags-row">
-                                    {activeSlide.tags.map((tag) => {
-                                        const Icon = tag.icon;
-                                        return (
-                                            <span key={tag.label} className="user-hero-tag-pill">
-                                                <Icon size={14} aria-hidden="true" />
-                                                <span>{tag.label}</span>
-                                            </span>
-                                        );
-                                    })}
-                                </div>
-                            )}
-
-                            {/* Prompt suggestion chip (Slide 3) */}
-                            {activeSlide.promptSuggestion && (
-                                <button
-                                    type="button"
-                                    className="user-hero-prompt-chip"
-                                    onClick={() => navigate('/chat')}
-                                    title="Abrir no Chat Huari"
-                                >
-                                    <RiSparklingLine size={15} style={{ color: 'var(--color-primary)' }} />
-                                    <span>{activeSlide.promptSuggestion}</span>
-                                </button>
-                            )}
-
-                            {/* Ações / Botões */}
                             <div className="user-hero-actions">
-                                {activeSlide.actions.map((act) => {
-                                    const Icon = act.icon;
-                                    return (
-                                        <button
-                                            key={act.label}
-                                            type="button"
-                                            className={`user-hero-btn user-hero-btn--${act.variant}`}
-                                            onClick={() => navigate(act.path)}
-                                        >
-                                            <span>{act.label}</span>
-                                            {Icon && <Icon size={17} aria-hidden="true" />}
-                                        </button>
-                                    );
-                                })}
+                                {activeSlide.actions.map((act) => (
+                                    <button
+                                        key={act.label}
+                                        type="button"
+                                        className={`user-hero-btn user-hero-btn--${act.variant}`}
+                                        onClick={() => navigate(act.path)}
+                                    >
+                                        <span>{act.label}</span>
+                                        {act.variant === 'primary' && (
+                                            <RiArrowRightLine size={16} aria-hidden="true" />
+                                        )}
+                                    </button>
+                                ))}
                             </div>
                         </div>
                     </motion.div>
                 </AnimatePresence>
             </div>
 
-            {/* Paginação em Bolinhas Clicáveis */}
-            <div className="user-hero-pagination" role="tablist" aria-label="Indicadores de Slides">
+            <div className="user-hero-pagination" role="tablist" aria-label="Selecionar destaque">
                 {SLIDES.map((slide, idx) => {
                     const isActive = idx === activeIndex;
                     return (
@@ -236,7 +179,7 @@ export default function UserHeroCarousel() {
                             type="button"
                             role="tab"
                             aria-selected={isActive}
-                            aria-label={`Ir para slide ${idx + 1}: ${slide.title}`}
+                            aria-label={`Slide ${idx + 1}: ${slide.title}`}
                             className="user-hero-dot-btn"
                             onClick={() => goToSlide(idx)}
                         >
