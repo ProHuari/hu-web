@@ -30,11 +30,7 @@
     align-items: center;
     padding: 48px 32px;
     box-sizing: border-box;
-    background: radial-gradient(
-        circle at top right,
-        rgba(241, 90, 36, 0.05) 0%,
-        transparent 60%
-    ), var(--color-surface, #FFFFFF);
+    background-color: var(--color-surface, #FFFFFF);
 }
 
 @media (max-width: 991px) {

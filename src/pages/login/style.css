@@ -27,10 +27,7 @@
     align-items: center;
     padding: 48px 32px;
     box-sizing: border-box;
-    background: radial-gradient(circle at top right,
-            rgba(241, 90, 36, 0.05),
-            transparent 55%),
-        #FFFFFF;
+    background-color: #FFFFFF;
 }
 
 .login-auth-wrapper {
@@ -252,15 +249,12 @@
     min-height: 50px;
     font-size: 0.96rem;
     font-weight: 700;
-    background: linear-gradient(135deg, #D4460E 0%, #F15A24 100%);
-    box-shadow: 0 6px 18px rgba(241, 90, 36, 0.28);
-    transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    background-color: #F15A24;
+    transition: background-color 0.16s ease;
 }
 
 .login-form .btn-submit:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 0 8px 22px rgba(241, 90, 36, 0.36);
-    filter: brightness(1.04);
+    background-color: #D4460E;
 }
 
 .login-form .btn-visitor {
