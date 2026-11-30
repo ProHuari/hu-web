@@ -18,7 +18,7 @@
 
 .huari-progress-fill {
     height: 100%;
-    background: linear-gradient(90deg, #D4460E 0%, #F15A24 100%);
+    background-color: #F15A24;
     border-radius: 999px;
     transition: width 0.4s ease;
 }

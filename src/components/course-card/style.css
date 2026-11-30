@@ -51,7 +51,7 @@
     position: relative;
     width: 100%;
     height: 160px;
-    background: linear-gradient(135deg, #2B2D42 0%, #151624 100%);
+    background-color: #2B2D42;
     background-size: cover;
     background-position: center;
     display: flex;
@@ -67,7 +67,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.6) 100%);
+    background-color: rgba(15, 16, 26, 0.35);
 }
 
 .course-category-badge {
@@ -156,8 +156,7 @@
 }
 
 .course-start-btn:hover {
-    background: linear-gradient(135deg, #D4460E 0%, #F15A24 100%);
+    background-color: #F15A24;
     color: #FFFFFF;
-    border-color: transparent;
-    box-shadow: 0 4px 14px rgba(241, 90, 36, 0.28);
+    border-color: #F15A24;
 }

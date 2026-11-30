@@ -151,13 +151,12 @@
     border-color: var(--color-scale-primary-500, #f15a24);
     color: #ffffff;
     font-weight: 700;
-    box-shadow: 0 2px 8px rgba(241, 90, 36, 0.25);
 }
 
 .category-pill-active-bg {
     position: absolute;
     inset: 0;
-    background: linear-gradient(135deg, #f15a24 0%, #d4460e 100%);
+    background-color: #f15a24;
     border-radius: var(--radius-pill, 999px);
     z-index: 0;
 }
