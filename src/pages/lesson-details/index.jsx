@@ -6,6 +6,7 @@ import {
     RiShareForwardLine,
     RiDownloadLine,
     RiEditLine,
+    RiSparklingLine,
 } from 'react-icons/ri';
 import { PageTransition } from '../../components/motion/MotionPrimitives';
 import { CourseOverviewSkeleton } from '../../components/skeleton';
@@ -229,6 +230,22 @@ export default function LessonPage() {
                                         <span>{res.title || 'Material complementar'}</span>
                                     </a>
                                 ))}
+
+                            <button
+                                type="button"
+                                className="btn-resource"
+                                onClick={() =>
+                                    navigate('/chat', {
+                                        state: {
+                                            lessonContext: `${course.title} — ${activeLesson?.title}`,
+                                            initialPrompt: `Explique os pontos principais abordados na aula "${activeLesson?.title}".`,
+                                        },
+                                    })
+                                }
+                            >
+                                <RiSparklingLine size={16} aria-hidden="true" />
+                                <span>Tirar dúvida com a IA</span>
+                            </button>
 
                             <button
                                 type="button"
